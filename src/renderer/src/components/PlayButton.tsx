@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/appState'
+import { useTasks } from '../lib/taskStore'
 import { Icon } from './Icon'
 
 /** The big green button: install / play / stop depending on state. */
 export function PlayButton() {
-  const { selectedInstance, game, tasks, navigate, run, launch, selectedAccount, setAccountsOpen, bisect } = useApp()
-  const [starting, setStarting] = useState(false)
+  const { selectedInstance, game, navigate, run, launch, selectedAccount, setAccountsOpen, bisect } = useApp()
+  const tasks = useTasks()
+  // Per instance: while one pack is starting, another one can be launched too.
+  const [startingIds, setStartingIds] = useState<string[]>([])
+  const starting = Boolean(selectedInstance && startingIds.includes(selectedInstance.id))
 
   const busyTask = tasks.find((t) => t.status === 'running' && selectedInstance && t.instanceId === selectedInstance.id)
   const runningThis = Boolean(selectedInstance && game.sessions.some((s) => s.instanceId === selectedInstance.id))
@@ -18,9 +22,13 @@ export function PlayButton() {
       setAccountsOpen(true)
       return
     }
-    setStarting(true)
-    await launch(selectedInstance!.id)
-    setStarting(false)
+    const id = selectedInstance!.id
+    setStartingIds((s) => [...s, id])
+    try {
+      await launch(id)
+    } finally {
+      setStartingIds((s) => s.filter((x) => x !== id))
+    }
   }
 
   if (!selectedInstance) {

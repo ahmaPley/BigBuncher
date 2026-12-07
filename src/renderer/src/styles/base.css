@@ -180,3 +180,29 @@ h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ───────── Performance ───────── */
+/* Window in the background (the game is in front) — decorative endless animations stop drawing.
+   Spinners and progress stripes keep going: a frozen spinner would look like a hang. */
+html.bb-idle .home-bg,
+html.bb-idle .play-button::before,
+html.bb-idle .doctor-icon {
+  animation-play-state: paused !important;
+}
+/* Thousands of log lines: off-screen ones are not laid out or painted. */
+.log-view > div {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 18px;
+}
+
+/* Long mod / pack lists: rows off screen are not laid out or painted. */
+.mod-list > .mod-row,
+.instance-list > *,
+.pack-list > * {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 72px;
+}
+/* A list of 150 mods fading in all at once is a long jank on open: only the first screenful animates. */
+.stagger > *:nth-child(n + 13) {
+  animation: none;
+}

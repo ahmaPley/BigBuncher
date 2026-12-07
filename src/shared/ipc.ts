@@ -292,7 +292,9 @@ export const API_METHODS: MethodNames<BigBuncherApi> = {
 export interface AppEvents {
   task: TaskState
   game: GameState
+  /** In-process only; windows get these lines batched as `gameLogs` (a modded game prints hundreds per second). */
   gameLog: GameLogLine
+  gameLogs: GameLogLine[]
   accountsChanged: Account[]
   instancesChanged: Instance[]
   settingsChanged: Settings
@@ -300,7 +302,9 @@ export interface AppEvents {
   update: UpdateInfo
   diagnosis: Diagnosis
   bisect: BisectState
+  /** In-process only; windows get `devLogs` batches. */
   devLog: DevLogLine
+  devLogs: DevLogLine[]
   launchersChanged: LauncherInfo[]
   downloadedMod: DownloadedFile
   playtime: Playtime

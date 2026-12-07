@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { iconOf, isPixelIcon, MINECRAFT } from '../lib/launchers'
 import { useApp, type PageId } from '../lib/appState'
+import { useTasks } from '../lib/taskStore'
 import { Icon, type IconName } from './Icon'
 import { SkinHead } from './SkinHead'
 import { api } from '../lib/api'
@@ -18,7 +19,8 @@ const NAV: { id: PageId; label: string; icon: IconName }[] = [
 ]
 
 export function Sidebar() {
-  const { page, navigate, instances, multiPacks, tasks, selectedAccount, skinOf, setAccountsOpen, update, run, settings, launchers } = useApp()
+  const { page, navigate, instances, multiPacks, selectedAccount, skinOf, setAccountsOpen, update, run, settings, launchers } = useApp()
+  const tasks = useTasks()
   const brandIcon = iconOf(MINECRAFT, settings)
   const nav = NAV.filter((n) => n.id !== 'dev' || settings?.devMode)
   const [installing, setInstalling] = useState(false)

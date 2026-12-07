@@ -28,7 +28,7 @@ export async function runTask<T>(
       state.progress = progress
       if (detail !== undefined) state.detail = detail
       const now = Date.now()
-      if (now - lastEmit > 120) {
+      if (now - lastEmit > 250) { // each task event re-renders the app — 4 per second is smooth enough
         lastEmit = now
         emit('task', { ...state })
       }

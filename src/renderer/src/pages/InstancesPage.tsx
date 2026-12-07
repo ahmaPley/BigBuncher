@@ -8,6 +8,7 @@ import { BlockIcon, Button, EmptyState, Modal } from '../components/ui'
 import { api } from '../lib/api'
 import { LOADER_LABELS } from '../lib/assets'
 import { useApp } from '../lib/appState'
+import { useTasks } from '../lib/taskStore'
 import { formatDate } from '../lib/format'
 
 type Dialog =
@@ -96,7 +97,8 @@ export function InstancesPage() {
 }
 
 function useInstanceStatus(i: Instance | undefined) {
-  const { tasks, game } = useApp()
+  const { game } = useApp()
+  const tasks = useTasks()
   const task = tasks.find((t) => t.status === 'running' && t.instanceId === i?.id)
   const isRunning = Boolean(i && game.sessions.some((s) => s.instanceId === i.id))
   const chip = task ? (

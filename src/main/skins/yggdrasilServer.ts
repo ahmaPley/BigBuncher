@@ -151,15 +151,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 }
 
 /** Starts the server once (random free port on loopback) and returns its root URL ending with '/'. */
-export async function ensureYggdrasilServer(): Promise<string> {
-  if (server) return rootUrl
-  signingKeys()
-  server = createServer((req, res) => {
-    handle(req, res).catch((err) => send(res, 500, { error: String(err) }))
-  })
-  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
-  rootUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
-  return rootUrl
+// Shared promise: two games launched at once must both wait for the same listen(),
+// otherwise the second one got an empty URL and its JVM died before writing a log.
+let starting: Promise<string> | undefined
+export function ensureYggdrasilServer(): Promise<string> {
+  starting ??= (async () => {
+    signingKeys()
+    server = createServer((req, res) => {
+      handle(req, res).catch((err) => send(res, 500, { error: String(err) }))
+    })
+    await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve))
+    rootUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+    return rootUrl
+  })()
+  return starting
 }
 
 /** Base64 of the metadata response; passed to the agent so it skips the first request. */

@@ -10,6 +10,7 @@
   inset: 0;
   background-size: cover;
   background-position: center 40%;
+  will-change: transform; /* own GPU layer: the slow zoom does not repaint the page */
   animation:
     fade-in 1.2s ease,
     ken-burns 40s ease-in-out infinite alternate;
@@ -805,7 +806,7 @@ button.se-chip:hover {
   border-radius: 12px;
   background: rgba(12, 17, 23, 0.82);
   border: 1px solid var(--border-strong);
-  backdrop-filter: blur(8px);
+  /* solid enough without blur over the 3D view */
   font-size: 12px;
   animation: fade-in 0.3s ease;
 }
@@ -1177,25 +1178,28 @@ button.se-chip:hover {
   max-height: 420px;
   overflow: auto;
 }
-.mod-row {
+.mod-table .mod-row {
   display: grid;
   grid-template-columns: 2fr 1.2fr 1fr 0.9fr 1.6fr;
   gap: 10px;
   padding: 7px 8px;
+  background: none;
+  border: 0;
+  border-radius: 0;
   border-bottom: 1px solid var(--border);
   align-items: start;
 }
-.mod-row.head {
+.mod-table .mod-row.head {
   position: sticky;
   top: 0;
   background: var(--panel-solid);
   color: var(--text-dim);
   font-weight: 600;
 }
-.mod-row.bad {
+.mod-table .mod-row.bad {
   background: rgba(229, 72, 77, 0.07);
 }
-.mod-row.off {
+.mod-table .mod-row.off {
   opacity: 0.55;
 }
 .mod-issue {

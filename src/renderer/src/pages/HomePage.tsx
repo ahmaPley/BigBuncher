@@ -9,12 +9,14 @@ import { BlockIcon, Button, Modal } from '../components/ui'
 import { api } from '../lib/api'
 import { BACKGROUNDS, LOADER_ICONS, LOADER_LABELS } from '../lib/assets'
 import { useApp } from '../lib/appState'
+import { useGameLogs, useHasGameLogs } from '../lib/logStore'
 import { formatDate, formatPlaytime } from '../lib/format'
 
 const QUICK_LOADERS: LoaderId[] = ['forge', 'fabric', 'neoforge', 'quilt']
 
 export function HomePage() {
-  const { settings, selectedAccount, skinOf, navigate, logs, game, playtime } = useApp()
+  const { settings, selectedAccount, skinOf, navigate, game, playtime } = useApp()
+  const hasLogs = useHasGameLogs()
   const skin = skinOf(selectedAccount)
   const [logsOpen, setLogsOpen] = useState(false)
 
@@ -51,7 +53,7 @@ export function HomePage() {
                 </span>
               )}
               {!settings!.hideDonate && <DonateButton />}
-              {logs.length > 0 && (
+              {hasLogs && (
                 <Button size="sm" variant="ghost" icon="terminal" onClick={() => setLogsOpen(true)}>
                   Консоль
                 </Button>
@@ -236,7 +238,7 @@ function NewsCard() {
       )}
       {item && (
         <div className="news-item" key={item.id}>
-          {item.imageUrl && <img src={item.imageUrl} alt="" />}
+          {item.imageUrl && <img src={item.imageUrl} alt="" decoding="async" />}
           <div style={{ minWidth: 0 }}>
             <div className="news-title ellipsis">{item.title}</div>
             <div className="news-text">{item.text}</div>
@@ -251,7 +253,8 @@ function NewsCard() {
 }
 
 function LogsModal({ onClose }: { onClose(): void }) {
-  const { logs, selectedInstance, run, toast } = useApp()
+  const { selectedInstance, run, toast } = useApp()
+  const logs = useGameLogs()
   return (
     <Modal title="Консоль игры" onClose={onClose} width={860}>
       {selectedInstance && (

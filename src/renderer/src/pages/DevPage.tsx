@@ -5,6 +5,7 @@ import { InstancePicker } from '../components/InstancePicker'
 import { Button, EmptyState, Segmented, Toggle } from '../components/ui'
 import { api } from '../lib/api'
 import { useApp } from '../lib/appState'
+import { clearDevLogs, useDevLogs, useGameLogs, useLastDevIsDeploy } from '../lib/logStore'
 import { WindowDock } from '../components/WindowDock'
 
 /** Обычный = the dev tools below; Расширенный adds a frame where IntelliJ IDEA, Blockbench, a sound editor… open. */
@@ -40,7 +41,8 @@ const levelOf = (line: string, err?: boolean): 'error' | 'warn' | 'info' =>
 
 /** "Режим разработчика модов": build → deploy → launch with debugger, console with filters, mod inspector. */
 export function DevPage() {
-  const { selectedInstance: inst, run, game, logs, devLogs, clearDevLogs, launch } = useApp()
+  const { selectedInstance: inst, run, game, launch } = useApp()
+  const lastIsDeploy = useLastDevIsDeploy()
   const [profile, setProfile] = useState<DevProfile>()
   const [project, setProject] = useState<DevProjectInfo>()
   const [worlds, setWorlds] = useState<string[]>([])
@@ -64,7 +66,7 @@ export function DevPage() {
     if (profile?.projectDir) api.dev.inspectProject(profile.projectDir).then(setProject, () => setProject(undefined))
     else setProject(undefined)
   }
-  useEffect(refreshProject, [profile?.projectDir, devLogs.length > 0 && devLogs[devLogs.length - 1].source === 'deploy'])
+  useEffect(refreshProject, [profile?.projectDir, lastIsDeploy])
 
   if (!inst) {
     return (
@@ -241,7 +243,7 @@ export function DevPage() {
           </div>
         </div>
 
-        <DevConsole modId={project?.modId} instanceId={inst.id} logs={logs.filter((l) => l.instanceId === inst.id)} devLogs={devLogs} onClearDev={clearDevLogs} />
+        <DevConsole modId={project?.modId} instanceId={inst.id} />
 
         <div className="card" style={{ gridColumn: '1 / -1' }}>
           <div className="card-title">
@@ -291,20 +293,13 @@ export function DevPage() {
   )
 }
 
-function DevConsole({
-  modId,
-  instanceId,
-  logs,
-  devLogs,
-  onClearDev
-}: {
-  modId?: string
-  instanceId: string
-  logs: { line: string; stream: 'out' | 'err' }[]
-  devLogs: { line: string; level: 'info' | 'warn' | 'error'; source: string }[]
-  onClearDev(): void
-}) {
+/** Reads the log stores itself, so new lines re-render only this console, not the whole page. */
+function DevConsole({ modId, instanceId }: { modId?: string; instanceId: string }) {
   const { run, toast } = useApp()
+  const allGame = useGameLogs()
+  const devLogs = useDevLogs()
+  const logs = useMemo(() => allGame.filter((l) => l.instanceId === instanceId), [allGame, instanceId])
+  const onClearDev = clearDevLogs
   const [tab, setTab] = useState<'game' | 'gradle'>('game')
   const [level, setLevel] = useState<Level>('all')
   const [query, setQuery] = useState('')

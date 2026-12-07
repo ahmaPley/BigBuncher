@@ -27,11 +27,6 @@ export async function javaRequirementOf(versionId: string): Promise<JavaRequirem
   return resolved.javaVersion ?? { component: LEGACY_COMPONENT, majorVersion: 8 }
 }
 
-/** Requirement for a vanilla version json that may not be installed yet. */
-export function javaRequirementOfJson(json: { javaVersion?: JavaRequirement }): JavaRequirement {
-  return json.javaVersion ?? { component: LEGACY_COMPONENT, majorVersion: 8 }
-}
-
 const runtimeExecutable = (component: string): string => join(javaRuntimeDir(), component, 'bin', 'java.exe')
 
 /**

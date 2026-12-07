@@ -1,12 +1,8 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { prepareSmokeTestPaths, runDoctorTest, runFeatureTest, runMultiTest, runFeaturedTest, runShareTest, runSmokeTest } from './devtools/smokeTest'
 import { startDevWatchers } from './dev/devService'
 import { syncDownloadWatcher } from './downloads/downloadWatcher'
-import { runLauncherTest } from './devtools/launcherTest'
-import { runSkinTest } from './devtools/skinTest'
-import { prepareTrailerPaths, runTrailer } from './devtools/trailer'
 import { registerIpcHandlers } from './ipc'
 import { guardLauncherFrames, registerLauncherScheme, serveLauncherFiles } from './launchers/launcherProtocol'
 import { scheduleUpdateChecks } from './updates/updateService'
@@ -103,20 +99,35 @@ function createMainWindow(): BrowserWindow {
   return win
 }
 
+/** BIGBUNCHER_SMOKE=<name> → test. Test code is loaded only when asked: a normal start doesn't parse it. */
+async function smokeTest(name: string): Promise<void> {
+  const smoke = await import('./devtools/smokeTest')
+  smoke.prepareSmokeTestPaths() // runs before 'ready': an import() resolves on a microtask
+  await app.whenReady()
+  const tests: Record<string, () => Promise<unknown>> = {
+    skins: async () => (await import('./devtools/skinTest')).runSkinTest(),
+    launchers: async () => (await import('./devtools/launcherTest')).runLauncherTest(),
+    features: smoke.runFeatureTest,
+    doctor: smoke.runDoctorTest,
+    multi: smoke.runMultiTest,
+    share: smoke.runShareTest,
+    featured: smoke.runFeaturedTest
+  }
+  await (tests[name] ?? smoke.runSmokeTest)()
+}
+
 if (process.env.BIGBUNCHER_SMOKE) {
-  prepareSmokeTestPaths()
-  app.whenReady().then(() =>
-    (process.env.BIGBUNCHER_SMOKE === 'skins' ? runSkinTest() : process.env.BIGBUNCHER_SMOKE === 'launchers' ? runLauncherTest() : process.env.BIGBUNCHER_SMOKE === 'features' ? runFeatureTest() : process.env.BIGBUNCHER_SMOKE === 'doctor' ? runDoctorTest() : process.env.BIGBUNCHER_SMOKE === 'multi' ? runMultiTest() : process.env.BIGBUNCHER_SMOKE === 'share' ? runShareTest() : process.env.BIGBUNCHER_SMOKE === 'featured' ? runFeaturedTest() : runSmokeTest()).then(
-      () => app.exit(0),
-      (err) => {
-        console.error('[smoke] FAILED', err)
-        app.exit(1)
-      }
-    )
+  smokeTest(process.env.BIGBUNCHER_SMOKE).then(
+    () => app.exit(0),
+    (err) => {
+      console.error('[smoke] FAILED', err)
+      app.exit(1)
+    }
   )
 } else if (process.env.BIGBUNCHER_TRAILER) {
-  prepareTrailerPaths()
-  app.whenReady().then(async () => {
+  void import('./devtools/trailer').then(async ({ prepareTrailerPaths, runTrailer }) => {
+    prepareTrailerPaths()
+    await app.whenReady()
     registerIpcHandlers()
     const win = createMainWindow()
     if (win.webContents.isLoading()) await new Promise<void>((r) => win.webContents.once('did-finish-load', () => r()))

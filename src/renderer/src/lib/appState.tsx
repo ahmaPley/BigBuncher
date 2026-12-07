@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Account, BisectState, DevLogLine, Diagnosis, GameLogLine, GameState, Instance, LauncherInfo, LoaderId, MultiPack, Playtime, Settings, SkinEntry, TaskState, UpdateInfo } from '../../../shared/types'
+import type { Account, BisectState, Diagnosis, GameState, Instance, LauncherInfo, LoaderId, MultiPack, Playtime, Settings, SkinEntry, UpdateInfo } from '../../../shared/types'
 import { api } from './api'
 import { MINECRAFT } from './launchers'
 import { errorText } from './format'
@@ -29,8 +29,6 @@ interface AppState {
   skins: SkinEntry[]
   defaultSkin?: string
   game: GameState
-  tasks: TaskState[]
-  logs: GameLogLine[]
   accountsOpen: boolean
   setAccountsOpen(open: boolean): void
 
@@ -55,8 +53,6 @@ interface AppState {
   diagnosis?: Diagnosis
   setDiagnosis(d?: Diagnosis): void
   bisect?: BisectState
-  devLogs: DevLogLine[]
-  clearDevLogs(): void
 
   /** Minecraft first, then launchers installed from zips. */
   launchers: LauncherInfo[]
@@ -79,14 +75,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [skins, setSkins] = useState<SkinEntry[]>([])
   const [defaultSkin, setDefaultSkin] = useState<string>()
   const [game, setGame] = useState<GameState>({ running: false, sessions: [] })
-  const [tasks, setTasks] = useState<TaskState[]>([])
-  const [logs, setLogs] = useState<GameLogLine[]>([])
   const [toasts, setToasts] = useState<Toast[]>([])
   const [accountsOpen, setAccountsOpen] = useState(false)
   const [graphicsAsk, setGraphicsAsk] = useState<{ instanceId: string; skipPreflight?: boolean }>()
   const [diagnosis, setDiagnosis] = useState<Diagnosis>()
   const [bisect, setBisect] = useState<BisectState>()
-  const [devLogs, setDevLogs] = useState<DevLogLine[]>([])
   const [plugins, setPlugins] = useState<LauncherInfo[]>([])
   const [playtime, setPlaytime] = useState<Playtime>({})
   const [launchersOpen, setLaunchersOpen] = useState(false)
@@ -146,15 +139,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => {
-    void Promise.all([api.settings.get(), api.accounts.list(), api.instances.list(), api.game.state(), api.tasks.list(), api.multipacks.list(), api.updates.info()]).then(
-      ([s, a, i, g, t, mp, u]) => {
+    void Promise.all([api.settings.get(), api.accounts.list(), api.instances.list(), api.game.state(), api.multipacks.list(), api.updates.info()]).then(
+      ([s, a, i, g, mp, u]) => {
         setMultiPacks(mp)
         setUpdate(u)
         setSettings(s)
         setAccounts(a)
         setInstances(i)
         setGame(g)
-        setTasks(t)
       }
     )
     void refreshSkins()
@@ -169,16 +161,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       api.on('multiPacksChanged', setMultiPacks),
       api.on('update', setUpdate),
       api.on('game', setGame),
-      api.on('gameLog', (line) => setLogs((l) => [...l.slice(-2000), line])),
       api.on('diagnosis', setDiagnosis),
       api.on('bisect', setBisect),
-      api.on('devLog', (line) => setDevLogs((l) => [...l.slice(-1500), line])),
       api.on('launchersChanged', setPlugins),
       api.on('playtime', setPlaytime),
       api.on('task', (task) => {
-        setTasks((list) => [...list.filter((t) => t.id !== task.id), task])
         if (task.status === 'error') toast('error', task.title, task.error)
-        if (task.status !== 'running') setTimeout(() => setTasks((l) => l.filter((t) => t.id !== task.id)), 2500)
       })
     ]
     return () => offs.forEach((off) => off())
@@ -212,8 +200,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       skins,
       defaultSkin,
       game,
-      tasks,
-      logs,
       accountsOpen,
       setAccountsOpen,
       selectedAccount,
@@ -233,11 +219,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       diagnosis,
       setDiagnosis,
       bisect,
-      devLogs,
-      clearDevLogs: () => setDevLogs([]),
       playtime
     }
-  }, [playtime, page, pendingLoader, settings, accounts, instances, multiPacks, update, skins, defaultSkin, game, tasks, logs, accountsOpen, refreshSkins, toast, toasts, dismissToast, run, launch, graphicsAsk, diagnosis, bisect, devLogs, plugins, launchersOpen])
+  }, [playtime, page, pendingLoader, settings, accounts, instances, multiPacks, update, skins, defaultSkin, game, accountsOpen, refreshSkins, toast, toasts, dismissToast, run, launch, graphicsAsk, diagnosis, bisect, plugins, launchersOpen])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

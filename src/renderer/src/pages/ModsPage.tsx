@@ -172,7 +172,7 @@ function Browse({
           const isInstalled = installedIds.has(`${hit.provider}:${hit.projectId}`)
           return (
             <div key={hit.projectId} className="mod-row" style={{ animation: 'fade-up .35s var(--ease) both' }}>
-              {hit.iconUrl ? <img className="mod-icon" src={hit.iconUrl} alt="" /> : <div className="mod-icon"><Icon name="puzzle" /></div>}
+              {hit.iconUrl ? <img className="mod-icon" src={hit.iconUrl} alt="" loading="lazy" decoding="async" /> : <div className="mod-icon"><Icon name="puzzle" /></div>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="row" style={{ gap: 8 }}>
                   <span className="title ellipsis">{hit.title}</span>
@@ -238,7 +238,7 @@ function Installed({ instanceId, mods, onChange }: { instanceId: string; mods: I
         <div className="mod-list stagger">
           {mods.map((m) => (
             <div key={m.fileName} className={`mod-row ${m.enabled ? '' : 'disabled'}`}>
-              {m.iconUrl ? <img className="mod-icon" src={m.iconUrl} alt="" /> : <div className="mod-icon"><Icon name="puzzle" /></div>}
+              {m.iconUrl ? <img className="mod-icon" src={m.iconUrl} alt="" loading="lazy" decoding="async" /> : <div className="mod-icon"><Icon name="puzzle" /></div>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="title ellipsis">{m.title}</div>
                 <div className="meta">

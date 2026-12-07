@@ -458,7 +458,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 18px;
-  backdrop-filter: blur(14px);
+  /* no backdrop blur: the panel is 86% opaque anyway, and blurring over the animated home background cost a full re-blur every frame */
 }
 .card-title {
   display: flex;
@@ -567,7 +567,7 @@ input[type='range']::-webkit-slider-thumb:hover {
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   background: rgba(16, 22, 29, 0.82);
-  backdrop-filter: blur(10px);
+  /* (no backdrop blur, see .card) */
   cursor: pointer;
   text-align: left;
   transition:
@@ -640,8 +640,8 @@ input[type='range']::-webkit-slider-thumb:hover {
   z-index: 100;
   display: grid;
   place-items: center;
-  background: rgba(4, 7, 10, 0.65);
-  backdrop-filter: blur(6px);
+  background: rgba(4, 7, 10, 0.8);
+  /* no blur: re-blurring the animated home background every frame made modals stutter */
   animation: fade-in 0.2s ease;
 }
 .modal {

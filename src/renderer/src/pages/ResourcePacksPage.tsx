@@ -124,7 +124,7 @@ function PackList({
     <div className="mod-list stagger">
       {packs.map((p) => (
         <div key={p.fileName} className="mod-row">
-          {p.iconDataUrl ? <img className="mod-icon pixelated" src={p.iconDataUrl} alt="" /> : <div className="mod-icon"><Icon name="image" /></div>}
+          {p.iconDataUrl ? <img className="mod-icon pixelated" src={p.iconDataUrl} alt="" decoding="async" /> : <div className="mod-icon"><Icon name="image" /></div>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="title ellipsis">{p.title}</div>
             {p.description && <div className="desc">{p.description}</div>}

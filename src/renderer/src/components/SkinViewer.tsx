@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IdleAnimation, SkinViewer as Viewer3D, WalkingAnimation } from 'skinview3d'
 import type { SkinModel } from '../../../shared/types'
+import { useIdle } from '../lib/idle'
 
 interface Props {
   skin?: string
@@ -54,6 +55,12 @@ export function SkinViewer({ skin, model, width, height, animation = 'idle', aut
   useEffect(() => {
     if (viewer.current) viewer.current.nameTag = nameTag ?? null
   }, [nameTag])
+
+  // WebGL at 60 fps while nobody looks at the launcher is the biggest idle GPU cost.
+  const idle = useIdle()
+  useEffect(() => {
+    if (viewer.current) viewer.current.renderPaused = idle
+  }, [idle])
 
   useEffect(() => {
     const v = viewer.current

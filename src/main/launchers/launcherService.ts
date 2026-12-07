@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, nativeImage, shell } from 'electron'
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import yauzl from 'yauzl'
 import { MINECRAFT_LAUNCHER_ID, type LauncherInfo, type Settings } from '../../shared/types'
@@ -253,4 +253,3 @@ export function backendPath(id: string): string {
   return join(launcherDir(id), ...m.backend.split(/[\\/]/))
 }
 
-export const launcherRoot = (id: string): string => launcherDir(id) + sep

@@ -1,4 +1,4 @@
-import { useEffect, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { applyAccent } from './lib/theme'
 import { MINECRAFT_LAUNCHER_ID } from '../../shared/types'
 import { useWindowIcon } from './components/Launchers'
@@ -6,19 +6,23 @@ import { PluginHost } from './components/PluginHost'
 import { DownloadPrompt } from './components/DownloadPrompt'
 import { AccountsModal } from './components/AccountsModal'
 import { BisectBanner, DoctorModal, GraphicsModal } from './components/Doctor'
-import { DevPage } from './pages/DevPage'
 import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { useApp, type PageId } from './lib/appState'
 import { HomePage } from './pages/HomePage'
-import { InstallPage } from './pages/InstallPage'
-import { InstancesPage } from './pages/InstancesPage'
-import { ModsPage } from './pages/ModsPage'
-import { ResourcePacksPage } from './pages/ResourcePacksPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { AddonsPage } from './pages/AddonsPage'
-import { SkinsPage } from './pages/SkinsPage'
+
+// Only the home page is in the startup bundle; the others load the first time they are opened.
+const lazyPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(async () => ({ default: (await load())[name] as ComponentType }))
+const InstallPage = lazyPage(() => import('./pages/InstallPage'), 'InstallPage')
+const InstancesPage = lazyPage(() => import('./pages/InstancesPage'), 'InstancesPage')
+const ModsPage = lazyPage(() => import('./pages/ModsPage'), 'ModsPage')
+const ResourcePacksPage = lazyPage(() => import('./pages/ResourcePacksPage'), 'ResourcePacksPage')
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage')
+const AddonsPage = lazyPage(() => import('./pages/AddonsPage'), 'AddonsPage')
+const SkinsPage = lazyPage(() => import('./pages/SkinsPage'), 'SkinsPage')
+const DevPage = lazyPage(() => import('./pages/DevPage'), 'DevPage')
 
 /** Page registry: add a page here and a nav item in components/Sidebar.tsx. */
 const PAGES: Record<PageId, ComponentType> = {
@@ -54,7 +58,13 @@ export function App() {
       <Sidebar />
       <main className="main">
         <TitleBar />
-        {settings ? <Page key={page} /> : <div className="page" />}
+        {settings ? (
+          <Suspense fallback={<div className="page" />}>
+            <Page key={page} />
+          </Suspense>
+        ) : (
+          <div className="page" />
+        )}
       </main>
       {accountsOpen && <AccountsModal />}
       <DownloadPrompt />

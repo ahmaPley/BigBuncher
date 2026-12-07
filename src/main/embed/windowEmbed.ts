@@ -6,14 +6,16 @@ import { emit } from '../core/events'
 
 /**
  * «Рамка для программ»: a window of another program (Photoshop, Blockbench, IntelliJ IDEA, a sound editor…)
- * dragged onto a frame in BigBuncher becomes a child window of BigBuncher and lives inside that frame.
- * Win32 via koffi: SetParent + child style; the original style/position are restored on detach and
- * before BigBuncher closes (a destroyed parent would take the program's window with it).
+ * dragged onto a frame in BigBuncher is kept exactly over that frame, without its title bar.
+ * It stays a top-level window OWNED by BigBuncher (always above it, minimized with it): a real child window
+ * (SetParent) renders black for GPU-drawn programs (IDEA, Blockbench, Photoshop…).
+ * Win32 via koffi; the original style/owner/position are restored on detach and before BigBuncher closes.
  */
 
 const isWin = process.platform === 'win32'
 
 const GWL_STYLE = -16
+const GWLP_HWNDPARENT = -8
 const WS_CHILD = 0x40000000
 const WS_POPUP = 0x80000000
 const WS_VISIBLE = 0x10000000
@@ -141,6 +143,10 @@ interface Slot {
   rect: { left: number; top: number; right: number; bottom: number }
   /** Frame position in physical pixels inside the BigBuncher window; undefined = frame not on screen. */
   frame?: EmbedRect
+  owner: number
+  /** Last screen position given to the window (to follow BigBuncher when it moves). */
+  placed?: string
+  raised?: boolean
 }
 const slots = new Map<string, Slot>()
 /** Frames on screen (also the empty ones — they are drop targets). */
@@ -169,13 +175,37 @@ export function listEmbeddable(): EmbeddableWindow[] {
 
 function place(s: Slot): void {
   const w = api()
+  const win = mainWindow()
   if (!w.IsWindow(s.hwnd)) return
-  if (!s.frame) {
-    w.ShowWindow(s.hwnd, SW_HIDE)
+  if (!s.frame || !win || win.isMinimized()) {
+    if (process.env.BIGBUNCHER_EMBED_DEBUG) console.log('[embed] hide', s.hwnd, Boolean(s.frame), win?.isMinimized())
+    if (s.placed !== 'hidden') w.ShowWindow(s.hwnd, SW_HIDE)
+    s.placed = 'hidden'
+    s.raised = false
     return
   }
-  const { x, y, width, height } = s.frame
-  w.SetWindowPos(s.hwnd, 0, Math.round(x), Math.round(y), Math.max(1, Math.round(width)), Math.max(1, Math.round(height)), SWP_NOACTIVATE | SWP_SHOWWINDOW)
+  const origin = { x: 0, y: 0 }
+  w.ClientToScreen(hostHwnd(win), origin)
+  const x = Math.round(origin.x + s.frame.x)
+  const y = Math.round(origin.y + s.frame.y)
+  const width = Math.max(1, Math.round(s.frame.width))
+  const height = Math.max(1, Math.round(s.frame.height))
+  const key = `${x},${y},${width},${height}`
+  if (key === s.placed) return
+  if (process.env.BIGBUNCHER_EMBED_DEBUG) console.log('[embed] place', s.hwnd, key)
+  s.placed = key
+  // first placement (or after hiding): raise it over BigBuncher, later moves keep the z-order
+  const raise = !s.raised
+  s.raised = true
+  w.SetWindowPos(s.hwnd, 0 /* HWND_TOP */, x, y, width, height, (raise ? 0 : SWP_NOZORDER) | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+}
+
+/** BigBuncher came to the front: put the embedded programs back over it. */
+function raiseAll(): void {
+  for (const s of slots.values()) {
+    if (s.placed === 'hidden' || !api().IsWindow(s.hwnd)) continue
+    api().SetWindowPos(s.hwnd, 0, 0, 0, 0, 0, SWP_NOACTIVATE | 0x1 | 0x2)
+  }
 }
 
 export function attachWindow(slot: string, hwndText: string): EmbedState {
@@ -189,12 +219,14 @@ export function attachWindow(slot: string, hwndText: string): EmbedState {
   const rect = {} as Slot['rect']
   w.GetWindowRect(h, rect)
   const style = w.GetWindowLongPtrW(h, GWL_STYLE)
-  const s: Slot = { hwnd: h, title: titleOf(h), exe: exeOf(pidOf(h)), style, rect, frame: frames.get(slot) }
-  // restore first: a maximized window keeps its maximized size as a child
+  const owner = w.GetWindowLongPtrW(h, GWLP_HWNDPARENT)
+  const s: Slot = { hwnd: h, title: titleOf(h), exe: exeOf(pidOf(h)), style, rect, owner, frame: frames.get(slot) }
+  // restore first: a maximized window would keep its maximized size
   w.ShowWindow(h, SW_RESTORE)
-  w.SetWindowLongPtrW(h, GWL_STYLE, ((style & ~WS_POPUP & ~WS_FRAME) | WS_CHILD | WS_VISIBLE) >>> 0)
-  w.SetParent(h, hostHwnd(win))
+  w.SetWindowLongPtrW(h, GWL_STYLE, ((style & ~WS_CHILD & ~WS_FRAME) | WS_POPUP | WS_VISIBLE) >>> 0)
+  w.SetWindowLongPtrW(h, GWLP_HWNDPARENT, hostHwnd(win)) // owned: always above BigBuncher
   w.SetWindowPos(h, 0, 0, 0, 0, 0, SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE | 0x1 /* NOSIZE */ | 0x2 /* NOMOVE */)
+  followHost(win)
   slots.set(slot, s)
   place(s)
   startPolling()
@@ -207,7 +239,7 @@ export function detachWindow(slot: string): EmbedState {
   slots.delete(slot)
   if (s && api().IsWindow(s.hwnd)) {
     const w = api()
-    w.SetParent(s.hwnd, 0)
+    w.SetWindowLongPtrW(s.hwnd, GWLP_HWNDPARENT, s.owner)
     w.SetWindowLongPtrW(s.hwnd, GWL_STYLE, s.style)
     const { left, top, right, bottom } = s.rect
     w.SetWindowPos(s.hwnd, 0, left, top, Math.max(200, right - left), Math.max(150, bottom - top), SWP_NOZORDER | SWP_FRAMECHANGED | SWP_SHOWWINDOW)
@@ -245,6 +277,21 @@ export function embedState(slot: string): EmbedState {
   return stateOf(slot)
 }
 
+/** Moves the embedded windows together with BigBuncher right away (the poll would lag behind). */
+const followed = new WeakSet<BrowserWindow>()
+function followHost(win: BrowserWindow): void {
+  if (followed.has(win)) return
+  followed.add(win)
+  const again = (): void => {
+    for (const s of slots.values()) {
+      s.placed = undefined
+      place(s)
+    }
+  }
+  for (const ev of ['move', 'resize', 'minimize', 'restore', 'maximize', 'unmaximize'] as const) win.on(ev as 'move', again)
+  win.on('focus', raiseAll)
+}
+
 /* ---------- drag a window onto a frame ---------- */
 
 let timer: NodeJS.Timeout | undefined
@@ -277,6 +324,7 @@ function tick(): void {
   const win = mainWindow()
   const empty = [...frames.keys()].some((slot) => !slots.has(slot))
   if (!win || (!empty && slots.size === 0)) return stopPolling()
+  for (const s of slots.values()) place(s) // BigBuncher moved / minimized / restored
   if (!empty) return
 
   const down = (w.GetAsyncKeyState(VK_LBUTTON) & 0x8000) !== 0
