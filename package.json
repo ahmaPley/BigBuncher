@@ -1,7 +1,7 @@
 {
   "name": "bigbuncher",
   "productName": "BigBuncher",
-  "version": "1.6.2",
+  "version": "1.6.1",
   "description": "BigBuncher — Minecraft Java Edition launcher",
   "author": "TambiStudio",
   "main": "out/main/index.js",
